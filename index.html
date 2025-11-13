@@ -1,0 +1,371 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Controle Financeiro Simples</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: Arial, sans-serif;
+        }
+        
+        body {
+            padding: 20px;
+            max-width: 800px;
+            margin: 0 auto;
+            background-color: #f5f5f5;
+        }
+        
+        h1, h2 {
+            margin-bottom: 15px;
+            color: #333;
+        }
+        
+        .card {
+            background: white;
+            padding: 20px;
+            margin-bottom: 20px;
+            border-radius: 5px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+        }
+        
+        .form-group {
+            margin-bottom: 10px;
+        }
+        
+        label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: bold;
+        }
+        
+        input, select {
+            width: 100%;
+            padding: 8px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+        }
+        
+        button {
+            padding: 8px 15px;
+            background: #007bff;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            margin-right: 5px;
+        }
+        
+        button:hover {
+            background: #0056b3;
+        }
+        
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 10px;
+        }
+        
+        th, td {
+            padding: 10px;
+            text-align: left;
+            border-bottom: 1px solid #ddd;
+        }
+        
+        th {
+            background: #f8f9fa;
+        }
+        
+        .receita {
+            color: green;
+            font-weight: bold;
+        }
+        
+        .despesa {
+            color: red;
+            font-weight: bold;
+        }
+        
+        .saldo {
+            font-size: 18px;
+            font-weight: bold;
+            margin: 10px 0;
+        }
+        
+        .positivo {
+            color: green;
+        }
+        
+        .negativo {
+            color: red;
+        }
+        
+        .acoes button {
+            padding: 5px 10px;
+            font-size: 12px;
+        }
+        
+        .btn-editar {
+            background: #ffc107;
+        }
+        
+        .btn-excluir {
+            background: #dc3545;
+        }
+    </style>
+</head>
+<body>
+    <h1>Controle Financeiro</h1>
+    
+    <div class="card">
+        <h2>Adicionar Transação</h2>
+        <form id="formTransacao">
+            <div class="form-group">
+                <label for="descricao">Descrição:</label>
+                <input type="text" id="descricao" required>
+            </div>
+            
+            <div class="form-group">
+                <label for="valor">Valor (R$):</label>
+                <input type="number" id="valor" step="0.01" min="0.01" required>
+            </div>
+            
+            <div class="form-group">
+                <label for="tipo">Tipo:</label>
+                <select id="tipo" required>
+                    <option value="">Selecione...</option>
+                    <option value="Receita">Receita</option>
+                    <option value="Despesa">Despesa</option>
+                </select>
+            </div>
+            
+            <div class="form-group">
+                <label for="data">Data:</label>
+                <input type="date" id="data" required>
+            </div>
+            
+            <button type="submit" id="btnAdicionar">Adicionar</button>
+            <button type="button" id="btnCancelar" style="display:none;">Cancelar</button>
+        </form>
+    </div>
+    
+    <div class="card">
+        <h2>Transações</h2>
+        <table id="tabelaTransacoes">
+            <thead>
+                <tr>
+                    <th>Descrição</th>
+                    <th>Valor</th>
+                    <th>Tipo</th>
+                    <th>Data</th>
+                    <th>Ações</th>
+                </tr>
+            </thead>
+            <tbody id="corpoTabela">
+            </tbody>
+        </table>
+    </div>
+
+    <script>
+        let transacoes = [];
+        
+        let editandoId = null;
+        
+        const form = document.getElementById('formTransacao');
+        const corpoTabela = document.getElementById('corpoTabela');
+        const saldoTotal = document.getElementById('saldoTotal');
+        const btnAdicionar = document.getElementById('btnAdicionar');
+        const btnCancelar = document.getElementById('btnCancelar');
+        
+        document.addEventListener('DOMContentLoaded', function() {
+            const hoje = new Date().toISOString().split('T')[0];
+            document.getElementById('data').value = hoje;
+            
+            carregarTransacoes();
+        });
+        
+        form.addEventListener('submit', function(e) {
+            e.preventDefault();
+            
+            if (editandoId) {
+                salvarEdicao();
+            } else {
+                adicionarTransacao();
+            }
+        });
+        
+        btnCancelar.addEventListener('click', function() {
+            cancelarEdicao();
+        });
+        
+        function adicionarTransacao() {
+            const descricao = document.getElementById('descricao').value;
+            const valor = parseFloat(document.getElementById('valor').value);
+            const tipo = document.getElementById('tipo').value;
+            const data = document.getElementById('data').value;
+            
+            const id = transacoes.length > 0 ? Math.max(...transacoes.map(t => t.id)) + 1 : 1;
+            
+            const novaTransacao = { id, descricao, valor, tipo, data };
+            
+            transacoes.push(novaTransacao);
+            
+            carregarTransacoes();
+            
+            form.reset();
+            
+            const hoje = new Date().toISOString().split('T')[0];
+            document.getElementById('data').value = hoje;
+            
+            // --- SIMULAÇÃO DA CHAMADA DA API (POST) ---
+            /*
+            fetch('URL_DA_API/transacoes', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(novaTransacao)
+            })
+            .then(response => response.json())
+            .then(data => console.log('Transação adicionada:', data))
+            .catch(error => console.error('Erro:', error));
+            */
+        }
+        
+        function carregarTransacoes() {
+            corpoTabela.innerHTML = '';
+            
+            let saldo = 0;
+            
+            transacoes.forEach(transacao => {
+                const linha = document.createElement('tr');
+                
+                const valorFormatado = transacao.valor.toLocaleString('pt-BR', {
+                    style: 'currency',
+                    currency: 'BRL'
+                });
+                
+                const dataFormatada = new Date(transacao.data).toLocaleDateString('pt-BR');
+                
+                if (transacao.tipo === 'Receita') {
+                    saldo += transacao.valor;
+                } else {
+                    saldo -= transacao.valor;
+                }
+                
+                linha.innerHTML = `
+                    <td>${transacao.descricao}</td>
+                    <td class="${transacao.tipo === 'Receita' ? 'receita' : 'despesa'}">${valorFormatado}</td>
+                    <td>${transacao.tipo}</td>
+                    <td>${dataFormatada}</td>
+                    <td class="acoes">
+                        <button class="btn-editar" onclick="editarTransacao(${transacao.id})">Editar</button>
+                        <button class="btn-excluir" onclick="excluirTransacao(${transacao.id})">Excluir</button>
+                    </td>
+                `;
+                
+                corpoTabela.appendChild(linha);
+            });
+            
+            atualizarSaldo(saldo);
+            
+            // --- SIMULAÇÃO DA CHAMADA DA API (GET) ---
+            /*
+            fetch('URL_DA_API/transacoes')
+            .then(response => response.json())
+            .then(data => {
+                transacoes = data;
+                carregarTransacoes();
+            })
+            .catch(error => console.error('Erro:', error));
+            */
+        }
+        
+        function atualizarSaldo(saldo) {
+            const formato = saldo.toLocaleString('pt-BR', {
+                style: 'currency',
+                currency: 'BRL'
+            });
+            
+            saldoTotal.textContent = `Saldo: ${formato}`;
+            saldoTotal.className = saldo >= 0 ? 'saldo positivo' : 'saldo negativo';
+        }
+
+        function editarTransacao(id) {
+            const transacao = transacoes.find(t => t.id === id);
+            
+            if (transacao) {
+                document.getElementById('descricao').value = transacao.descricao;
+                document.getElementById('valor').value = transacao.valor;
+                document.getElementById('tipo').value = transacao.tipo;
+                document.getElementById('data').value = transacao.data;
+                
+                btnAdicionar.textContent = 'Atualizar';
+                btnCancelar.style.display = 'inline-block';
+                
+                editandoId = id;
+            }
+        }
+        
+        function salvarEdicao() {
+            const index = transacoes.findIndex(t => t.id === editandoId);
+            
+            if (index !== -1) {
+                transacoes[index].descricao = document.getElementById('descricao').value;
+                transacoes[index].valor = parseFloat(document.getElementById('valor').value);
+                transacoes[index].tipo = document.getElementById('tipo').value;
+                transacoes[index].data = document.getElementById('data').value;
+                
+                carregarTransacoes();
+                
+                form.reset();
+                cancelarEdicao();
+                
+                // --- SIMULAÇÃO DA CHAMADA DA API (PUT) ---
+                /*
+                fetch(`URL_DA_API/transacoes/${editandoId}`, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(transacoes[index])
+                })
+                .then(response => response.json())
+                .then(data => console.log('Transação atualizada:', data))
+                .catch(error => console.error('Erro:', error));
+                */
+            }
+        }
+        
+        function cancelarEdicao() {
+            form.reset();
+            btnAdicionar.textContent = 'Adicionar';
+            btnCancelar.style.display = 'none';
+            editandoId = null;
+            
+            const hoje = new Date().toISOString().split('T')[0];
+            document.getElementById('data').value = hoje;
+        }
+
+        function excluirTransacao(id) {
+            if (confirm('Tem certeza que deseja excluir esta transação?')) {
+                transacoes = transacoes.filter(t => t.id !== id);
+                
+                carregarTransacoes();
+                
+                // --- SIMULAÇÃO DA CHAMADA DA API (DELETE) ---
+                /*
+                fetch(`URL_DA_API/transacoes/${id}`, {
+                    method: 'DELETE'
+                })
+                .then(response => {
+                    if (response.ok) {
+                        console.log('Transação excluída');
+                    }
+                })
+                .catch(error => console.error('Erro:', error));
+                */
+            }
+        }
+    </script>
+</body>
+</html>
